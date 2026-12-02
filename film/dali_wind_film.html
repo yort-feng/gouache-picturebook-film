@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>去有风的地方 — 9-Shot Pure-Code Paper Flow Picture-Book Film (48s)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #141312;
+      display: flex; align-items: center; justify-content: center;
+      font-family: "Avenir Next", "PingFang SC", sans-serif;
+    }
+    body.headless { background: #FAF8F1; }
+    #wrap {
+      position: relative; width: 1280px; height: 720px;
+      transform-origin: center center;
+      box-shadow: 0 28px 100px rgba(0, 0, 0, 0.7);
+    }
+    body.headless #wrap {
+      position: fixed; left: 0; top: 0; transform-origin: top left; box-shadow: none;
+    }
+    canvas { display: block; width: 1280px; height: 720px; }
+    #bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+      border-radius: 999px; background: rgba(20, 19, 18, 0.88); color: #FAF8F1;
+      font-size: 12px; backdrop-filter: blur(10px);
+      border: 1px solid rgba(250, 248, 241, 0.14);
+      opacity: 0.30; transition: opacity 0.25s; max-width: 96vw;
+    }
+    #bar:hover { opacity: 1; }
+    body.headless #bar { display: none !important; }
+    #bar button {
+      background: #C95B6E; color: #fff; border: none; border-radius: 999px;
+      padding: 5px 12px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    #bar button.sec { background: rgba(250, 248, 241, 0.16); }
+    #bar select {
+      background: rgba(250, 248, 241, 0.14); color: #FAF8F1;
+      border: 1px solid rgba(250, 248, 241, 0.2); border-radius: 999px;
+      padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    #bar input[type="range"] { width: 230px; accent-color: #C95B6E; }
+    #tc { min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div id="wrap"><canvas id="c" width="1280" height="720"></canvas></div>
+  <div id="bar">
+    <button id="btn-play">Pause</button>
+    <select id="shot-sel"></select>
+    <button id="btn-bgm" class="sec">BGM Off</button>
+    <button id="btn-sub" class="sec">Subtitles: Off</button>
+    <input id="scrub" type="range" min="0" max="1440" value="0" />
+    <span id="tc">0.0s / 48.0s</span>
+  </div>
+
+  <!-- Shared Paper Flow Engine & Character Rig -->
+  <script src="../engine/lib/gouache/pf_engine.js"></script>
+  <script src="../engine/lib/gouache/pf_girl_exact.js"></script>
+  <script src="../engine/lib/gouache/core.js"></script>
+  <script src="../engine/lib/gouache/dali_world.js"></script>
+  <script src="../engine/lib/gouache/xu_hongdou.js"></script>
+  <script src="../engine/lib/gouache/dali_cast.js"></script>
+  <script src="../engine/lib/gouache/subtitles.js"></script>
+
+  <!-- Modular 9-Shot Film Acts (48.0s Total) -->
+  <script src="./shots/shots_act1.js"></script>
+  <script src="./shots/shots_act2.js"></script>
+  <script src="./shots/shots_act3.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PF = window.PF;
+      const Core = window.GouacheCore;
+      const World = window.DaliWorld;
+      const Rig = window.XuHongdouRig;
+      const Cast = window.DaliCast;
+      const Sub = window.GouacheSubtitles;
+      const { smoothstep, setBoilFrame, createPaperAssets, applyPaperFinish } = Core;
+
+      const params = new URLSearchParams(window.location.search);
+      const HEADLESS = params.get('headless') === '1';
+      if (HEADLESS) document.body.classList.add('headless');
+
+      const wrap = document.getElementById('wrap');
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d');
+      const W = 1280, H = 720, DUR = 48.0, FPS = 30;
+      const SCALE = (HEADLESS && window.innerWidth >= 1900) ? 1.5 : 1.0;
+
+      if (SCALE !== 1.0) {
+        canvas.width = Math.round(W * SCALE);
+        canvas.height = Math.round(H * SCALE);
+        wrap.style.width = `${canvas.width}px`;
+        wrap.style.height = `${canvas.height}px`;
+        canvas.style.width = `${canvas.width}px`;
+        canvas.style.height = `${canvas.height}px`;
+      }
+
+      // Offscreen buffers for silky 0.45s cross-dissolves between shots
+      const bufA = document.createElement('canvas'); bufA.width = canvas.width; bufA.height = canvas.height;
+      const ctxA = bufA.getContext('2d');
+      const bufB = document.createElement('canvas'); bufB.width = canvas.width; bufB.height = canvas.height;
+      const ctxB = bufB.getContext('2d');
+
+      const ASSETS = createPaperAssets(ctx, W, H);
+      let SUBTITLES = null;
+
+      function fit() {
+        if (HEADLESS) { wrap.style.transform = 'none'; return; }
+        const s = Math.min((window.innerWidth - 20) / W, (window.innerHeight - 20) / H, 1.45);
+        wrap.style.transform = `scale(${s})`;
+      }
+      window.addEventListener('resize', fit);
+      fit();
+
+      // Assemble modular 9-shot timeline (In Medias Res + Flashback + Wind/Petal Thread)
+      const deps = { PF, Core, World, Rig, Cast, ASSETS, W, H };
+      const SHOTS = [
+        ...window.DaliFilmAct1.createAct1Shots(deps),
+        ...window.DaliFilmAct2.createAct2Shots(deps),
+        ...window.DaliFilmAct3.createAct3Shots(deps)
+      ];
+
+      // =======================================================================
+      // MASTER COMPOSITOR WITH SILKY 0.45s CROSS-DISSOLVES + OPTIONAL SUBTITLES
+      // =======================================================================
+      const XFADE = 0.45;
+
+      function drawShotToContext(targetCtx, shot, tGlobal) {
+        targetCtx.save();
+        targetCtx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+        const lt = Math.max(0, Math.min(shot.end - shot.start, tGlobal - shot.start));
+        shot.draw(targetCtx, lt, shot.end - shot.start);
+        applyPaperFinish(targetCtx, ASSETS, W, H, 0.22);
+        targetCtx.restore();
+      }
+
+      function render(tGlobal) {
+        const t = Math.max(0, Math.min(DUR - 0.001, tGlobal));
+        setBoilFrame(t, 8);
+
+        let idx = SHOTS.findIndex((s) => t >= s.start && t < s.end);
+        if (idx < 0) idx = SHOTS.length - 1;
+        const curr = SHOTS[idx];
+        const next = SHOTS[idx + 1];
+
+        const timeLeft = curr.end - t;
+        if (next && timeLeft < XFADE) {
+          const mix = smoothstep(0, XFADE, XFADE - timeLeft);
+          drawShotToContext(ctxA, curr, t);
+          drawShotToContext(ctxB, next, t);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = 1;
+          ctx.drawImage(bufA, 0, 0);
+          ctx.globalAlpha = mix;
+          ctx.drawImage(bufB, 0, 0);
+          ctx.restore();
+        } else {
+          drawShotToContext(ctx, curr, t);
+        }
+
+        if (SUBTITLES && SUBTITLES.length) {
+          ctx.save();
+          ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+          Sub.drawBilingualSubtitle(ctx, t, SUBTITLES, W, H);
+          ctx.restore();
+        }
+      }
+
+      // Deterministic hooks for film_gate.mjs & render_film.mjs
+      window.__render = render;
+      window.__renderFrame = (frameIdx) => render(Math.min(DUR - 0.001, frameIdx / FPS));
+      window.__SET_SUBTITLES = (cues) => { SUBTITLES = Array.isArray(cues) ? cues : null; };
+      window.__STAGE_READY = true;
+      window.__STAGE_INFO = {
+        totalFrames: Math.round(DUR * FPS),
+        totalSec: DUR,
+        fps: FPS,
+        width: canvas.width,
+        height: canvas.height,
+        shots: SHOTS.map(({ id, title, start, end }) => ({ id, title, start, end }))
+      };
+
+      // =======================================================================
+      // INTERACTIVE BROWSER PLAYER (PLAY / SCRUB / SHOT JUMP / BGM / SUB TOGGLE)
+      // =======================================================================
+      let ac = null, bgmOn = false, tm = null;
+      const chords = [
+        [174.61, 220, 261.63, 329.63],
+        [146.83, 220, 261.63, 349.23],
+        [233.08, 293.66, 349.23, 440],
+        [196, 261.63, 293.66, 392]
+      ];
+      function toggleBgm() {
+        const btn = document.getElementById('btn-bgm');
+        if (bgmOn) { bgmOn = false; clearTimeout(tm); if (ac) ac.close(); btn.textContent = 'BGM Off'; return; }
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        bgmOn = true; btn.textContent = 'BGM Playing';
+        let st = 0;
+        const bar = () => {
+          if (!bgmOn) return;
+          const now = ac.currentTime;
+          chords[st % chords.length].forEach((f, i) => {
+            const o = ac.createOscillator(), gn = ac.createGain();
+            o.type = 'sine'; o.frequency.value = f;
+            gn.gain.setValueAtTime(0.0001, now + i * 0.1);
+            gn.gain.exponentialRampToValueAtTime(0.032, now + i * 0.1 + 0.7);
+            gn.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
+            o.connect(gn).connect(ac.destination); o.start(now + i * 0.1); o.stop(now + 3.6);
+          });
+          st++; tm = setTimeout(bar, 3500);
+        };
+        bar();
+      }
+
+      if (!HEADLESS) {
+        let t = 0, play = true, last = performance.now();
+        const scrub = document.getElementById('scrub');
+        const tc = document.getElementById('tc');
+        const pb = document.getElementById('btn-play');
+        const sel = document.getElementById('shot-sel');
+        const subBtn = document.getElementById('btn-sub');
+
+        SHOTS.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = String(s.start + 0.05);
+          opt.textContent = `${s.id} · ${s.title}`;
+          sel.appendChild(opt);
+        });
+        sel.onchange = () => { t = Number(sel.value); render(t); };
+        pb.onclick = () => { play = !play; pb.textContent = play ? 'Pause' : 'Play'; last = performance.now(); };
+        document.getElementById('btn-bgm').onclick = toggleBgm;
+        subBtn.onclick = async () => {
+          if (SUBTITLES) {
+            SUBTITLES = null;
+            subBtn.textContent = 'Subtitles: Off';
+            render(t);
+            return;
+          }
+          try {
+            const resp = await fetch('../personal/subtitles.json');
+            if (!resp.ok) throw new Error('no local subtitles');
+            const data = await resp.json();
+            SUBTITLES = data.cues || [];
+            subBtn.textContent = 'Subtitles: On';
+            render(t);
+          } catch (_) {
+            subBtn.textContent = 'No personal/subtitles.json';
+          }
+        };
+        scrub.oninput = () => {
+          t = (Number(scrub.value) / (DUR * FPS)) * DUR;
+          render(t);
+          tc.textContent = `${t.toFixed(1)}s / ${DUR.toFixed(1)}s`;
+        };
+        const tick = (now) => {
+          if (play) {
+            t = (t + (now - last) / 1000) % DUR;
+            last = now;
+            render(t);
+            scrub.value = String(Math.round(t * FPS));
+            tc.textContent = `${t.toFixed(1)}s / ${DUR.toFixed(1)}s`;
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } else {
+        render(2.5);
+      }
+    })();
+  </script>
+</body>
+</html>
