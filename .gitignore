@@ -1,0 +1,9 @@
+# Personal publishing assets, local archives, and heavy render artifacts
+personal/
+output/
+*.mp4
+*.wav
+*.mp3
+*.srt
+.DS_Store
+node_modules/
