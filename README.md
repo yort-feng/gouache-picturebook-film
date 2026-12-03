@@ -95,7 +95,7 @@
 ## 五、目录结构与本地复现
 
 ```text
-watercolor-picturebook/
+gouache-picturebook-film/
 ├── SKILL.md                          # 核心 Skill 定义（Agent 入口）
 ├── README.md                         # 项目说明（默认中文）
 ├── README.en.md                      # Project documentation (English)

@@ -97,7 +97,7 @@ And expose five global hooks so the QA gate and 1080p exporter attach cleanly:
 ## 5. Repository Layout & Quickstart
 
 ```text
-watercolor-picturebook/
+gouache-picturebook-film/
 ├── SKILL.md                          # Core Skill definition (Agent entry point)
 ├── README.md                         # Project documentation (Chinese, default)
 ├── README.en.md                      # Project documentation (English)
